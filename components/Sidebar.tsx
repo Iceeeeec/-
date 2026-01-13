@@ -1,14 +1,24 @@
 import React from 'react';
 import { PenSquare, Clock, BarChart2, Calendar, Settings } from 'lucide-react';
+import { Language } from '../types';
 
 interface SidebarProps {
   isVisible: boolean;
   activeTab: 'editor' | 'history';
   onTabChange: (tab: 'editor' | 'history') => void;
+  language: Language;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ isVisible, activeTab, onTabChange }) => {
+const Sidebar: React.FC<SidebarProps> = ({ isVisible, activeTab, onTabChange, language }) => {
   if (!isVisible) return null;
+
+  const t = {
+    write: language === 'zh' ? '写作' : 'Write',
+    history: language === 'zh' ? '历史' : 'History',
+    stats: language === 'zh' ? '统计' : 'Stats',
+    calendar: language === 'zh' ? '日历' : 'Calendar',
+    settings: language === 'zh' ? '设置' : 'Settings'
+  };
 
   return (
     <div className="w-20 h-screen flex flex-col items-center py-6 bg-surface border-r border-white/5 transition-all duration-300 z-40 relative">
@@ -26,21 +36,21 @@ const Sidebar: React.FC<SidebarProps> = ({ isVisible, activeTab, onTabChange }) 
           icon={<PenSquare size={20} />} 
           active={activeTab === 'editor'} 
           onClick={() => onTabChange('editor')}
-          label="Write"
+          label={t.write}
         />
         <NavItem 
           icon={<Clock size={20} />} 
           active={activeTab === 'history'} 
           onClick={() => onTabChange('history')}
-          label="History"
+          label={t.history}
         />
-        <NavItem icon={<BarChart2 size={20} />} />
-        <NavItem icon={<Calendar size={20} />} />
+        <NavItem icon={<BarChart2 size={20} />} label={t.stats} />
+        <NavItem icon={<Calendar size={20} />} label={t.calendar} />
       </nav>
 
       {/* Bottom Actions */}
       <div className="mt-auto flex flex-col gap-6">
-        <button className="text-gray-500 hover:text-white transition-colors">
+        <button className="text-gray-500 hover:text-white transition-colors" title={t.settings}>
           <Settings size={22} />
         </button>
       </div>

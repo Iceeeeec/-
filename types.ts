@@ -20,3 +20,5 @@ export enum AIActionType {
   MAKE_PROFESSIONAL = 'MAKE_PROFESSIONAL',
   MAKE_CASUAL = 'MAKE_CASUAL'
 }
+
+export type Language = 'en' | 'zh';

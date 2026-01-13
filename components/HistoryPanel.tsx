@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Plus, Search, Trash2, FileText, ChevronRight } from 'lucide-react';
-import { JournalEntry } from '../types';
+import { JournalEntry, Language } from '../types';
 
 interface HistoryPanelProps {
   isOpen: boolean;
@@ -9,6 +9,7 @@ interface HistoryPanelProps {
   onSelect: (id: string) => void;
   onNew: () => void;
   onDelete: (id: string, e: React.MouseEvent) => void;
+  language: Language;
 }
 
 const HistoryPanel: React.FC<HistoryPanelProps> = ({ 
@@ -17,7 +18,8 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({
   currentId, 
   onSelect, 
   onNew,
-  onDelete
+  onDelete,
+  language
 }) => {
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -27,16 +29,27 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({
 
   if (!isOpen) return null;
 
+  const t = {
+    title: language === 'zh' ? '历史记录' : 'Journal History',
+    search: language === 'zh' ? '搜索日记...' : 'Search entries...',
+    noEntries: language === 'zh' ? '没有找到日记。' : 'No entries found.',
+    entriesStored: language === 'zh' ? '篇已存储' : 'entries stored',
+    untitled: language === 'zh' ? '无标题' : 'Untitled Entry',
+    empty: language === 'zh' ? '无内容...' : 'No content...',
+    new: language === 'zh' ? '新建' : 'New Entry',
+    delete: language === 'zh' ? '删除' : 'Delete'
+  };
+
   return (
     <div className="w-80 h-screen bg-[#0a0a0a] border-r border-white/5 flex flex-col animate-in slide-in-from-left duration-300 z-30 flex-shrink-0">
       {/* Header */}
       <div className="p-6 pb-2">
         <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-semibold text-white tracking-wide">Journal History</h2>
+          <h2 className="text-xl font-semibold text-white tracking-wide">{t.title}</h2>
           <button 
             onClick={onNew}
             className="p-2 bg-white/5 hover:bg-accent hover:text-black rounded-lg transition-colors"
-            title="New Entry"
+            title={t.new}
           >
             <Plus size={18} />
           </button>
@@ -47,7 +60,7 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
           <input 
             type="text" 
-            placeholder="Search entries..."
+            placeholder={t.search}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full bg-white/5 border border-white/10 rounded-lg py-2 pl-9 pr-4 text-sm text-gray-300 placeholder-gray-600 focus:outline-none focus:border-accent/50 transition-colors"
@@ -59,7 +72,7 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({
       <div className="flex-1 overflow-y-auto custom-scrollbar px-3 space-y-1 pb-6">
         {filteredEntries.length === 0 ? (
           <div className="text-center py-10 text-gray-600 text-sm">
-            <p>No entries found.</p>
+            <p>{t.noEntries}</p>
           </div>
         ) : (
           filteredEntries.map(entry => (
@@ -74,12 +87,12 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({
             >
               <div className="flex justify-between items-start mb-1">
                 <h3 className={`font-medium truncate pr-4 ${entry.id === currentId ? 'text-accent' : 'text-gray-300'}`}>
-                  {entry.title || "Untitled Entry"}
+                  {entry.title || t.untitled}
                 </h3>
                 <button 
                     onClick={(e) => onDelete(entry.id, e)}
                     className="opacity-0 group-hover:opacity-100 p-1 text-gray-500 hover:text-red-400 transition-opacity"
-                    title="Delete"
+                    title={t.delete}
                 >
                     <Trash2 size={14} />
                 </button>
@@ -88,7 +101,7 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({
               <p className="text-xs text-gray-500 mb-2 font-mono">{entry.dateString}</p>
               
               <p className="text-xs text-gray-400 line-clamp-2 h-8 leading-relaxed">
-                {entry.content || <span className="italic opacity-50">No content...</span>}
+                {entry.content || <span className="italic opacity-50">{t.empty}</span>}
               </p>
               
               {entry.id === currentId && (
@@ -101,7 +114,7 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({
       
       {/* Footer Info */}
       <div className="p-4 border-t border-white/5 text-xs text-gray-600 text-center font-mono">
-        {entries.length} entries stored
+        {entries.length} {t.entriesStored}
       </div>
     </div>
   );
