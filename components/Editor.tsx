@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { marked } from 'marked';
-import { Bold, Italic, Heading, List, Quote, Code, Link as LinkIcon, Image as ImageIcon } from 'lucide-react';
+import { Bold, Italic, Heading, List, Quote, Code, Link as LinkIcon, Image as ImageIcon, Mic, MicOff } from 'lucide-react';
 import { Language } from '../types';
 
 interface EditorProps {
@@ -75,6 +75,10 @@ const Editor: React.FC<EditorProps> = ({
   
   // Ref to control where the cursor should land on focus
   const shouldFocusEndRef = useRef(false);
+  
+  // Voice recognition state
+  const [isListening, setIsListening] = useState(false);
+  const recognitionRef = useRef<any>(null);
 
   // Sync content updates from parent (e.g. AI generation)
   useEffect(() => {
@@ -106,16 +110,52 @@ const Editor: React.FC<EditorProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent, index: number, id: string) => {
+      const textarea = textareaRefs.current.get(id);
+      const cursorPosition = textarea?.selectionStart || 0;
+      const currentBlock = blocks[index];
+      
       if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
-          
-          const currentBlock = blocks[index];
-          const textarea = textareaRefs.current.get(id);
-          const cursorPosition = textarea?.selectionStart || 0;
           
           const textBefore = currentBlock.text.slice(0, cursorPosition);
           const textAfter = currentBlock.text.slice(cursorPosition);
           
+          // Check if current line is a list item
+          const listMatch = textBefore.match(/^(\s*[-*+]\s+)(.*)$/);
+          
+          if (listMatch) {
+              const listPrefix = listMatch[1]; // e.g., "- " or "  - "
+              const listContent = listMatch[2]; // content after the list marker
+              
+              // If the list item is empty (only has the marker), exit list mode
+              if (listContent.trim() === '' && textAfter.trim() === '') {
+                  // Remove the list marker and create a normal block
+                  const newBlockId = generateBlockId();
+                  const newBlocks = [...blocks];
+                  
+                  newBlocks[index] = { ...currentBlock, text: textBefore.replace(/^(\s*[-*+]\s+)/, '') };
+                  newBlocks.splice(index + 1, 0, { id: newBlockId, text: '' });
+                  
+                  updateParentContent(newBlocks);
+                  shouldFocusEndRef.current = false;
+                  setActiveBlockId(newBlockId);
+                  return;
+              }
+              
+              // Continue the list with the same prefix
+              const newBlockId = generateBlockId();
+              const updatedBlocks = [...blocks];
+              
+              updatedBlocks[index] = { ...currentBlock, text: textBefore };
+              updatedBlocks.splice(index + 1, 0, { id: newBlockId, text: listPrefix + textAfter });
+              
+              updateParentContent(updatedBlocks);
+              shouldFocusEndRef.current = true; // Focus at end (after list marker)
+              setActiveBlockId(newBlockId);
+              return;
+          }
+          
+          // Normal enter behavior (not in a list)
           const newBlockId = generateBlockId();
           const newBlocks = [...blocks];
           
@@ -131,7 +171,6 @@ const Editor: React.FC<EditorProps> = ({
       }
       
       if (e.key === 'Backspace') {
-          const currentBlock = blocks[index];
           if (currentBlock.text === '' && blocks.length > 1) {
               e.preventDefault();
               const newBlocks = blocks.filter(b => b.id !== id);
@@ -141,6 +180,30 @@ const Editor: React.FC<EditorProps> = ({
               const prevIndex = Math.max(0, index - 1);
               shouldFocusEndRef.current = true; // Backspace = Focus at end (of prev block)
               setActiveBlockId(blocks[prevIndex].id);
+          }
+      }
+      
+      // Handle ArrowUp - move to previous block when at the first line of current block
+      if (e.key === 'ArrowUp') {
+          const textBeforeCursor = currentBlock.text.slice(0, cursorPosition);
+          const isAtFirstLine = !textBeforeCursor.includes('\n');
+          
+          if (isAtFirstLine && index > 0) {
+              e.preventDefault();
+              shouldFocusEndRef.current = true; // Focus at end of previous block
+              setActiveBlockId(blocks[index - 1].id);
+          }
+      }
+      
+      // Handle ArrowDown - move to next block when at the last line of current block
+      if (e.key === 'ArrowDown') {
+          const textAfterCursor = currentBlock.text.slice(cursorPosition);
+          const isAtLastLine = !textAfterCursor.includes('\n');
+          
+          if (isAtLastLine && index < blocks.length - 1) {
+              e.preventDefault();
+              shouldFocusEndRef.current = true; // Focus at end of next block
+              setActiveBlockId(blocks[index + 1].id);
           }
       }
   };
@@ -195,6 +258,91 @@ const Editor: React.FC<EditorProps> = ({
       }, 0);
   };
 
+  // Voice recognition functions
+  const startVoiceRecognition = () => {
+    if (!activeBlockId) return;
+    
+    // Check browser support
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert(language === 'zh' ? '您的浏览器不支持语音识别' : 'Your browser does not support speech recognition');
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = language === 'zh' ? 'zh-CN' : 'en-US';
+
+    let finalTranscript = '';
+
+    recognition.onstart = () => {
+      setIsListening(true);
+    };
+
+    recognition.onresult = (event: any) => {
+      let interimTranscript = '';
+      
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+          finalTranscript += transcript;
+        } else {
+          interimTranscript += transcript;
+        }
+      }
+
+      // Update the current block with the recognized text
+      const block = blocks.find(b => b.id === activeBlockId);
+      if (block) {
+        const textarea = textareaRefs.current.get(activeBlockId);
+        const cursorPosition = textarea?.selectionStart || block.text.length;
+        
+        const textBefore = block.text.slice(0, cursorPosition);
+        const textAfter = block.text.slice(cursorPosition);
+        
+        updateBlockText(activeBlockId, textBefore + finalTranscript + interimTranscript + textAfter);
+      }
+    };
+
+    recognition.onerror = (event: any) => {
+      console.error('Speech recognition error', event.error);
+      setIsListening(false);
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+    };
+
+    recognitionRef.current = recognition;
+    recognition.start();
+  };
+
+  const stopVoiceRecognition = () => {
+    if (recognitionRef.current) {
+      recognitionRef.current.stop();
+      recognitionRef.current = null;
+    }
+    setIsListening(false);
+  };
+
+  const toggleVoiceRecognition = () => {
+    if (isListening) {
+      stopVoiceRecognition();
+    } else {
+      startVoiceRecognition();
+    }
+  };
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        recognitionRef.current.stop();
+      }
+    };
+  }, []);
+
   return (
     <div className="w-full max-w-5xl mx-auto px-8 flex-1 flex flex-col overflow-y-auto custom-scrollbar relative pb-20">
       <div className="py-8 flex-1 flex flex-col min-h-[50vh]" onClick={(e) => {
@@ -230,6 +378,13 @@ const Editor: React.FC<EditorProps> = ({
             <div className="w-px h-4 bg-white/10 mx-1" />
             <ToolbarBtn icon={<LinkIcon size={16} />} onClick={() => insertFormat('[', '](url)')} tooltip="Link" />
             <ToolbarBtn icon={<ImageIcon size={16} />} onClick={() => insertFormat('![alt text](', ')')} tooltip="Image" />
+            <div className="w-px h-4 bg-white/10 mx-1" />
+            <ToolbarBtn 
+              icon={isListening ? <MicOff size={16} /> : <Mic size={16} />} 
+              onClick={toggleVoiceRecognition} 
+              tooltip={isListening ? (language === 'zh' ? '停止录音' : 'Stop Recording') : (language === 'zh' ? '语音输入' : 'Voice Input')}
+              className={isListening ? 'text-red-500 animate-pulse' : ''}
+            />
           </div>
         )}
 
@@ -366,13 +521,13 @@ const BlockRow: React.FC<{
     );
 };
 
-const ToolbarBtn: React.FC<{ icon: React.ReactNode, onClick: () => void, tooltip: string }> = ({ icon, onClick, tooltip }) => (
+const ToolbarBtn: React.FC<{ icon: React.ReactNode, onClick: () => void, tooltip: string, className?: string }> = ({ icon, onClick, tooltip, className = '' }) => (
   <button 
     onMouseDown={(e) => {
         e.preventDefault(); // Prevent focus loss from textarea
         onClick();
     }}
-    className="p-2 text-gray-400 hover:text-white hover:bg-white/10 rounded-md transition-colors"
+    className={`p-2 text-gray-400 hover:text-white hover:bg-white/10 rounded-md transition-colors ${className}`}
     title={tooltip}
   >
     {icon}

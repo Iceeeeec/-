@@ -23,7 +23,7 @@ const TopBar: React.FC<TopBarProps> = ({
     <header className="flex items-center justify-between px-8 py-6 w-full max-w-5xl mx-auto">
       <div className="flex flex-col gap-1">
         <h1 className="text-xl md:text-2xl font-medium tracking-widest text-white/90 font-sans uppercase">
-          {language === 'zh' ? '实习日记' : 'INTERNSHIP DAY'} <span className="text-accent font-bold">#{dayNumber}</span>
+          {language === 'zh' ? '述雾日记' : 'SHUWU DAY'} <span className="text-accent font-bold">#{dayNumber}</span>
         </h1>
         <div className="flex items-center gap-2 text-xs md:text-sm text-gray-500 font-mono">
           <Clock size={14} />
